@@ -1,0 +1,94 @@
+name: Feature Request
+description: Suggest a new feature or enhancement for nx-pvctl
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for suggesting a feature!
+
+        **Before submitting:**
+        - Search existing issues and discussions to avoid duplicates
+        - Consider whether this could be solved with existing flags or a `--dry-run` workflow
+
+  - type: textarea
+    id: problem-statement
+    attributes:
+      label: Problem Statement
+      description: What problem are you trying to solve? Focus on the problem, not the solution.
+      placeholder: |
+        e.g. When migrating PVs between clusters with multiple PE credentials configured,
+        the tool does not automatically resolve which PE secret to use...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed-solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the solution you would like to see, including any CLI flag or behaviour changes.
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-cases
+    attributes:
+      label: Use Cases
+      description: Describe one or more concrete scenarios where this would help.
+      value: |
+        **Use Case 1:**
+
+        **Use Case 2:**
+    validations:
+      required: true
+
+  - type: dropdown
+    id: csi-mode
+    attributes:
+      label: Relevant CSI Mode
+      options:
+        - PC mode
+        - PE mode
+        - Both
+        - Not mode-specific
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: What workarounds exist today, and why are they insufficient?
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - "Nice to have"
+        - "Important (workarounds exist but are painful)"
+        - "Blocking my use of nx-pvctl"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Are you willing to contribute this feature?
+      options:
+        - "Yes, I'd like to implement this"
+        - "Yes, with guidance from maintainers"
+        - "Maybe, depending on complexity"
+        - "No, but I can help test it"
+        - "No, I'm just suggesting it"
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have searched existing issues and discussions
+          required: true
+        - label: I have described the problem, not just the solution
+          required: true

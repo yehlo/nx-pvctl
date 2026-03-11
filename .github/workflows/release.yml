@@ -1,0 +1,134 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., v0.1.0)'
+        required: true
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    name: Build & Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v4
+      with:
+        fetch-depth: 0
+
+    - name: Determine version
+      id: version
+      run: |
+        if [[ "${{ github.event_name }}" == "push" ]]; then
+          VERSION="${GITHUB_REF#refs/tags/}"
+        else
+          VERSION="${{ inputs.version }}"
+        fi
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "version_clean=${VERSION#v}" >> $GITHUB_OUTPUT
+        echo "Releasing: $VERSION"
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
+
+    - name: Run tests
+      run: go test ./...
+
+    # ─── Cross-platform binary builds ───────────────────────────────────────
+
+    - name: Build binaries
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+        COMMIT: ${{ github.sha }}
+        BUILD_TIME: ${{ github.event.head_commit.timestamp }}
+        LDFLAGS: >-
+          -w -s
+          -X main.Version=${{ steps.version.outputs.version }}
+          -X main.Commit=${{ github.sha }}
+          -X main.BuildTime=${{ github.event.head_commit.timestamp }}
+      run: |
+        mkdir -p dist
+
+        GOOS=linux  GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o dist/nx-pvctl-linux-amd64   .
+        GOOS=linux  GOARCH=arm64 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o dist/nx-pvctl-linux-arm64   .
+        GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o dist/nx-pvctl-darwin-amd64  .
+        GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o dist/nx-pvctl-darwin-arm64  .
+
+        # Produce checksums
+        cd dist && sha256sum nx-pvctl-* > checksums.txt
+        echo "Built artifacts:"
+        ls -lh
+
+    # ─── Docker image ────────────────────────────────────────────────────────
+
+    - name: Set up QEMU
+      uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@5e57cd118135c172c3672efd75eb46360885c0ef # v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Build and push Docker image
+      uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
+      with:
+        context: .
+        file: Dockerfile
+        push: true
+        build-args: |
+          VERSION=${{ steps.version.outputs.version }}
+          COMMIT=${{ github.sha }}
+          BUILD_TIME=${{ github.event.head_commit.timestamp }}
+        tags: |
+          ghcr.io/${{ github.repository_owner }}/nx-pvctl:${{ steps.version.outputs.version }}
+          ghcr.io/${{ github.repository_owner }}/nx-pvctl:latest
+        labels: |
+          org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          org.opencontainers.image.description=Kubernetes PersistentVolume migration and conversion tool for Nutanix CSI
+          org.opencontainers.image.licenses=MIT
+          org.opencontainers.image.version=${{ steps.version.outputs.version }}
+        platforms: linux/amd64,linux/arm64
+
+    # ─── GitHub Release ──────────────────────────────────────────────────────
+
+    - name: Create GitHub Release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        gh release create "$VERSION" \
+          --title "Release $VERSION" \
+          --generate-notes \
+          dist/nx-pvctl-linux-amd64 \
+          dist/nx-pvctl-linux-arm64 \
+          dist/nx-pvctl-darwin-amd64 \
+          dist/nx-pvctl-darwin-arm64 \
+          dist/checksums.txt
+
+        echo "## Release $VERSION" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Binaries:**" >> $GITHUB_STEP_SUMMARY
+        echo "- \`nx-pvctl-linux-amd64\`" >> $GITHUB_STEP_SUMMARY
+        echo "- \`nx-pvctl-linux-arm64\`" >> $GITHUB_STEP_SUMMARY
+        echo "- \`nx-pvctl-darwin-amd64\`" >> $GITHUB_STEP_SUMMARY
+        echo "- \`nx-pvctl-darwin-arm64\`" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**Docker image:** \`ghcr.io/${{ github.repository_owner }}/nx-pvctl:$VERSION\`" >> $GITHUB_STEP_SUMMARY
