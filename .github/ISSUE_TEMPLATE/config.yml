@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/yehlo/nx-pvctl/discussions
+    about: Ask questions, share your setup, and discuss ideas with the community
+  - name: Documentation
+    url: https://github.com/yehlo/nx-pvctl#readme
+    about: Read the README and technical deep-dive before opening an issue
+  - name: Security Issues
+    url: https://github.com/yehlo/nx-pvctl/issues/new
+    about: Security concerns? Open a regular issue — see SECURITY.md for guidance

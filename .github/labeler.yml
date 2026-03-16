@@ -1,0 +1,38 @@
+# Automatic PR labeling based on file paths.
+# Learn more: https://github.com/actions/labeler
+
+documentation:
+- changed-files:
+  - any-glob-to-any-file:
+    - 'docs/**/*'
+    - '*.md'
+    - 'README*'
+    - 'CONTRIBUTING*'
+
+source:
+- changed-files:
+  - any-glob-to-any-file:
+    - 'cmd/**/*'
+    - 'internal/**/*'
+    - '*.go'
+
+ci-cd:
+- changed-files:
+  - any-glob-to-any-file:
+    - '.github/workflows/**/*'
+    - '.github/actions/**/*'
+    - 'Dockerfile*'
+    - 'Makefile'
+
+dependencies:
+- changed-files:
+  - any-glob-to-any-file:
+    - 'go.mod'
+    - 'go.sum'
+
+config:
+- changed-files:
+  - any-glob-to-any-file:
+    - '*.yaml'
+    - '*.yml'
+    - '.golangci*'
