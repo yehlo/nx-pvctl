@@ -11,8 +11,7 @@ var (
 	kubeconfig           string
 	peCredentialSecret   string
 	peCredentialSecretNS string
-	allowPodDisruption   bool
-	restoreWorkloads     bool
+	driverName           string
 )
 
 var rootCmd = &cobra.Command{
@@ -37,8 +36,7 @@ func init() {
 	rootCmd.PersistentFlags().StringVar(&kubeconfig, "kubeconfig", defaultKubeconfig(), "Path to kubeconfig file")
 	rootCmd.PersistentFlags().StringVar(&peCredentialSecret, "pe-credential-secret", "", "Name of the Kubernetes secret holding PE credentials (skips auto-probe in multi-PE setups)")
 	rootCmd.PersistentFlags().StringVar(&peCredentialSecretNS, "pe-credential-secret-namespace", "nutanix-system", "Namespace of --pe-credential-secret")
-	rootCmd.PersistentFlags().BoolVar(&allowPodDisruption, "allow-pod-disruption", false, "Skip confirmation before scaling down workloads that use the PVC being replaced (requires --replace-pvc)")
-	rootCmd.PersistentFlags().BoolVar(&restoreWorkloads, "restore-workloads", false, "Automatically scale workloads back up to their previous replica counts after the operation completes, without prompting")
+	rootCmd.PersistentFlags().StringVar(&driverName, "driver-name", "csi.nutanix.com", "CSI driver name; only PVs provisioned by this driver are processed")
 	rootCmd.AddCommand(migrateCmd)
 	rootCmd.AddCommand(convertCmd)
 	rootCmd.AddCommand(importCmd)

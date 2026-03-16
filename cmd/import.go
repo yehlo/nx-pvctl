@@ -126,8 +126,8 @@ func runImport(cmd *cobra.Command, args []string) error {
 		PVCName:             importPVCName,
 		PVCNamespace:        importPVCNamespace,
 		PVCManifest:         importPVCManifest,
-		ReplacePVC:          importReplacePVC,
-		AllowPodDisruption:  allowPodDisruption,
+		ReplacePVC: importReplacePVC,
+		DriverName: driverName,
 	}
 
 	// For PC mode target, we also need the PC cluster UUID

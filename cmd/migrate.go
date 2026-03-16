@@ -153,12 +153,11 @@ func runMigrate(cmd *cobra.Command, args []string) error {
 		PVCName:       migratePVCName,
 		PVCNamespace:  migratePVCNamespace,
 		PVCManifest:   migratePVCManifest,
-		ReplacePVC:         migrateReplacePVC,
-		AllowPodDisruption: allowPodDisruption,
-		RestoreWorkloads:   restoreWorkloads,
+		ReplacePVC: migrateReplacePVC,
+		DriverName: driverName,
 	}
 
-	if err := resolvePEAndPCUUIDs(ctx, opts, sourcePV, srcMode, tgtMode, tgtClient, srcNtnx, tgtNtnxClient); err != nil {
+	if err := resolvePEAndPCUUIDs(opts, sourcePV, srcMode, tgtMode, tgtNtnxClient); err != nil {
 		return err
 	}
 

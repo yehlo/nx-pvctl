@@ -56,6 +56,10 @@ type Options struct {
 	DryRun  bool
 	Yes     bool
 
+	// DriverName is the expected CSI driver on the source PV (default "csi.nutanix.com").
+	// Run() returns an error immediately if the source PV uses a different driver.
+	DriverName string
+
 	// PVC binding
 	PVCName            string
 	PVCNamespace       string
@@ -63,6 +67,11 @@ type Options struct {
 	ReplacePVC         bool
 	AllowPodDisruption bool
 	RestoreWorkloads   bool
+
+	// DeferRestore suppresses the end-of-run scale-up prompt so a batch caller can
+	// do a single restore after all PVs are processed. ScaledWorkloads is returned
+	// via Result.ScaledWorkloads for the caller to aggregate.
+	DeferRestore bool
 
 	// ScaledWorkloads accumulates workloads that were scaled down during this run so that
 	// Run() can offer to restore them after the operation completes.
@@ -74,6 +83,9 @@ type Result struct {
 	NewPV      *corev1.PersistentVolume
 	AppliedPV  *corev1.PersistentVolume
 	AppliedPVC *corev1.PersistentVolumeClaim
+	// ScaledWorkloads is populated when DeferRestore is true, so the caller can
+	// aggregate across multiple Run() calls and issue a single restore prompt.
+	ScaledWorkloads []*k8s.ScaledWorkload
 }
 
 // Run executes the full migrate/convert/import workflow.
@@ -85,6 +97,18 @@ func Run(ctx context.Context, opts *Options) (*Result, error) {
 	)
 
 	isImport := opts.SourcePV == nil
+
+	// --- Validate CSI driver on source PV ---
+	if !isImport && opts.SourcePV.Spec.CSI != nil {
+		expectedDriver := opts.DriverName
+		if expectedDriver == "" {
+			expectedDriver = "csi.nutanix.com"
+		}
+		if opts.SourcePV.Spec.CSI.Driver != expectedDriver {
+			return nil, fmt.Errorf("PV %q uses driver %q, expected %q (override with --driver-name)",
+				opts.SourcePV.Name, opts.SourcePV.Spec.CSI.Driver, expectedDriver)
+		}
+	}
 
 	// --- Determine VG UUID and source info ---
 	if isImport {
@@ -281,34 +305,49 @@ func Run(ctx context.Context, opts *Options) (*Result, error) {
 		res.AppliedPVC = pvc
 	}
 
-	// --- Offer to restore scaled-down workloads ---
-	if restorables := scaledWorkloadsRestorable(opts.ScaledWorkloads); len(restorables) > 0 {
-		fmt.Println()
-		fmt.Println("The following workloads were scaled down during this operation:")
-		for _, w := range restorables {
-			fmt.Printf("  %s/%s (was %d replica(s))\n", w.Kind, w.Name, w.Previous)
-		}
-
-		doRestore := opts.RestoreWorkloads
-		if !doRestore {
-			doRestore = confirm("Scale these workloads back up to their previous replica counts? [y/N] ")
-		} else {
-			fmt.Println("--restore-workloads set, scaling back up without prompt.")
-		}
-
-		if doRestore {
-			fmt.Println("Restoring workloads...")
-			if err := k8s.ScaleUpWorkloads(ctx, opts.TargetClient, restorables); err != nil {
-				fmt.Fprintf(os.Stderr, "Warning: could not fully restore workloads: %v\n", err)
-			} else {
-				fmt.Println("Workloads restored.")
-			}
-		} else {
-			fmt.Println("Workloads left scaled down. Scale them up manually when ready.")
-		}
+	// --- Restore scaled-down workloads ---
+	if opts.DeferRestore {
+		// Caller (batch runner) will aggregate and restore after all PVs are processed.
+		res.ScaledWorkloads = opts.ScaledWorkloads
+		return res, nil
 	}
 
+	RestoreScaledWorkloads(ctx, opts)
 	return res, nil
+}
+
+// RestoreScaledWorkloads prompts (or auto-restores) any workloads that were scaled
+// down during the operation. It is exported so the batch runner can call it once
+// after processing all PVs.
+func RestoreScaledWorkloads(ctx context.Context, opts *Options) {
+	restorables := scaledWorkloadsRestorable(opts.ScaledWorkloads)
+	if len(restorables) == 0 {
+		return
+	}
+
+	fmt.Println()
+	fmt.Println("The following workloads were scaled down during this operation:")
+	for _, w := range restorables {
+		fmt.Printf("  %s/%s (was %d replica(s))\n", w.Kind, w.Name, w.Previous)
+	}
+
+	doRestore := opts.RestoreWorkloads
+	if !doRestore {
+		doRestore = confirm("Scale these workloads back up to their previous replica counts? [y/N] ")
+	} else {
+		fmt.Println("--restore-workloads set, scaling back up without prompt.")
+	}
+
+	if doRestore {
+		fmt.Println("Restoring workloads...")
+		if err := k8s.ScaleUpWorkloads(ctx, opts.TargetClient, restorables); err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not fully restore workloads: %v\n", err)
+		} else {
+			fmt.Println("Workloads restored.")
+		}
+	} else {
+		fmt.Println("Workloads left scaled down. Scale them up manually when ready.")
+	}
 }
 
 // scaledWorkloadsRestorable filters out bare pods (Previous == 0 and Kind == "Pod") since

@@ -123,12 +123,9 @@ func populateTargetClusterInfo(ctx context.Context, opts *workflow.Options, tgtC
 // resolvePEAndPCUUIDs determines the PE and PC cluster UUIDs needed for the new PV's
 // nodeAffinity and volumeAttributes, based on the source PV and target mode.
 func resolvePEAndPCUUIDs(
-	ctx context.Context,
 	opts *workflow.Options,
 	sourcePV *corev1.PersistentVolume,
 	srcMode, tgtMode k8sclient.CSIMode,
-	tgtClient kubernetes.Interface,
-	srcNtnxClient nutanix.Client,
 	tgtNtnxClient nutanix.Client,
 ) error {
 	fmt.Printf("Resolving cluster UUIDs for new PV...\n")
@@ -138,7 +135,6 @@ func resolvePEAndPCUUIDs(
 		return fmt.Errorf("could not determine PE cluster UUID from source PV %q", sourcePV.Name)
 	}
 	opts.TargetPEClusterUUID = peUUID
-	_ = srcNtnxClient
 
 	// Log where the PE UUID came from
 	if sourcePV.Spec.CSI != nil {
